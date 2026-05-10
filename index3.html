@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Brother Archive</title>
+    <link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&family=Short+Stack&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <style>
+        :root {
+            --accent: #ff7675;
+            --main-teal: #41c1ba;
+            --dark-teal: #2d8d88;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            font-family: 'Short Stack', cursive;
+            color: white;
+            min-height: 100vh;
+            background: linear-gradient(-45deg, #41c1ba, #2d8d88, #00e1ff, #a29bfe);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .bokeh-container {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 1;
+            display: none;
+        }
+
+        .bubble {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 50%;
+            bottom: -100px;
+            animation: rise 15s infinite ease-in;
+        }
+
+        @keyframes rise {
+            from { transform: translateY(0) scale(1); opacity: 0.5; }
+            to { transform: translateY(-120vh) scale(1.5); opacity: 0; }
+        }
+
+        /* --- STAGE 0: ENTRANCE --- */
+        #pre-intro {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 3000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #000;
+        }
+
+        .pre-img-full {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            object-fit: cover;
+        }
+
+        .pre-content {
+            position: relative;
+            z-index: 3001;
+            text-align: center;
+            width: 100%;
+            align-self: flex-end;
+        }
+
+        /* --- STAGE 1: INTRO --- */
+        #intro-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            display: none; 
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+        }
+
+        .intro-img {
+            width: 220px; height: 220px;
+            border-radius: 25px;
+            border: 6px solid white;
+            object-fit: cover;
+            margin-bottom: 25px;
+            animation: pulse 2s infinite ease-in-out;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        /* --- STAGE 2: FINAL PAGE --- */
+       #final-page {
+            position: relative; /* Changed from absolute to relative */
+            width: 100vw;
+            min-height: 80vh;
+            display: none; /* Becomes flex via startApp function */
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 100px 20px;
+            margin-top: 50px;
+            background: rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(15px);
+              border-top: 2px dashed rgba(255,255,255,0.2);
+}
+        #music-control {
+            position: fixed;
+            top: 20px; right: 20px;
+            z-index: 4000;
+            background: white;
+            color: #333;
+            border-radius: 50%;
+            width: 50px; height: 50px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            font-size: 1.2rem;
+        }
+
+        #photo-space {
+            position: relative;
+            width: 100vw; 
+            min-height: 250vh;
+            display: none;
+            z-index: 2;
+        }
+
+        .card-container {
+            position: absolute;
+            width: 150px; height: 200px;
+            perspective: 1000px;
+            cursor: pointer;
+            transition: z-index 0.5s ease;
+        }
+
+        .floating { animation: drift 10s infinite ease-in-out; }
+        @keyframes drift {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            50% { transform: translate(-15px, 35px) rotate(-2deg); }
+        }
+
+        .card-inner {
+            position: relative;
+            width: 100%; height: 100%;
+            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            transform-style: preserve-3d;
+        }
+
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%; height: 100%;
+            backface-visibility: hidden;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+        }
+
+        .card-front img, .card-back img { width: 100%; height: 100%; object-fit: cover; }
+        .card-back { background: #fff; transform: rotateY(180deg); display: flex; align-items: center; justify-content: center; }
+        .card-back img { opacity: 0.2; filter: blur(3px); position: absolute; }
+        .card-back p { position: relative; font-family: 'Gochi Hand'; color: #333; text-align: center; padding: 15px; z-index: 2; font-size: 1.3rem; }
+
+        .btn-style {
+            background: white; color: #333; border: none;
+            padding: 16px 40px; font-family: 'Short Stack';
+            border-radius: 50px; cursor: pointer; font-weight: bold;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+            transition: 0.2s;
+        }
+
+        .btn-style:active { transform: scale(0.95); }
+
+        .control-panel {
+            position: fixed; bottom: 25px; left: 50%;
+            transform: translateX(-50%); z-index: 2500;
+            display: none; gap: 10px;
+        }
+
+        @media (max-width: 600px) {
+            .card-container { width: 140px; height: 190px; }
+            #photo-space { min-height: 400vh; }
+        }
+    </style>
+</head>
+<body>
+
+    <audio id="bg-music" loop>
+        <source src="your-music.mp3" type="audio/mpeg">
+    </audio>
+
+    <div id="music-control" onclick="toggleMusic()">🎵</div>
+    <div class="bokeh-container" id="bokeh"></div>
+
+    <div id="pre-intro">
+        <img src="bro13.jpeg" class="pre-img-full" alt="Birthday Boy">
+        <div class="pre-content">
+            <button class="btn-style" onclick="showIntro()" style="background: var(--accent); color: white; margin-bottom: 25px;">Let's go 😎</button>
+            <h1 style="font-size: 3.5rem; color: #000; margin:0;">Happy Birthday</h1>
+            <p style="font-size: 1.8rem; color: white; margin-top: 0; opacity: 0.9;">Big bro is now 17!</p>
+        </div>
+    </div>
+
+    <div id="intro-overlay">
+        <img src="bro15.jpeg" class="intro-img" alt="Profile">
+        <p style="color: white; font-size: 1.2rem; line-height: 1.5; padding: 0 30px; text-align: center; text-shadow: 1px 1px 5px rgba(0,0,0,0.2);">
+            "I may be little, but I have the biggest brother to look up to. You’re simply the best, Appu Cheta!"
+        </p>
+        <button class="btn-style" onclick="startApp()">🥰 Our Little Memories 🥰</button>
+    </div>
+
+    <div class="header" id="main-header" style="display:none; padding-top: 60px;">
+        <h1 style="text-align: center; font-family: 'Gochi Hand'; font-size: 2.8rem; margin-bottom: 10px;">Appu's Gallery</h1>
+        <div style="background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(5px); margin: 0 auto 20px; padding: 15px; width: 85%; border-radius: 15px; border: 1px solid rgba(255,255,255,0.3); text-align: center;">
+            <p style="font-family: 'Short Stack'; font-size: 1rem; color: white; margin: 0; line-height: 1.4;">
+                "To the world's best big brother! Thank you for always being my protector. Happy Birthday!<br>(Click the pictures for hidden messages)"
+            </p>
+        </div>
+    </div>
+
+    <div id="photo-space"></div>
+
+    <div id="final-page">
+        <h1 style="font-family: 'Gochi Hand'; font-size: 3.5rem; color: var(--accent);">Thank You, Cheta!</h1>
+        <p style="font-size: 1.3rem; max-width: 80%; line-height: 1.6;">
+            I hope these small memories made your 17th birthday a little more special. 
+            Keep smiling, keep achieving, and always stay as amazing as you are. 
+            I'm so proud to be your sister! ❤️
+        </p>
+        <button class="btn-style" style="margin-top: 30px;" onclick="location.reload()">Back to Start 🔄</button>
+    </div>
+
+    <div class="control-panel" id="controls">
+        <button id="arrange-btn" class="btn-style" onclick="organizeGallery()">✨ ARRANGE VIEW</button>
+        <button id="chaos-btn" class="btn-style" style="display:none; background:var(--accent); color:white;" onclick="startChaos()">Back to Chaos 😜</button>
+    </div>
+
+    <script>
+        const space = document.getElementById('photo-space');
+        const music = document.getElementById('bg-music');
+        const musicBtn = document.getElementById('music-control');
+        const bokeh = document.getElementById('bokeh');
+        const finalPage = document.getElementById('final-page');
+        const totalPhotos = 30;
+        const cards = [];
+        let zCounter = 100;
+        let isPlaying = false;
+
+        function createBubbles() {
+            for(let i=0; i<18; i++) {
+                const bubble = document.createElement('div');
+                bubble.className = 'bubble';
+                const size = Math.random() * 70 + 25;
+                bubble.style.width = size + 'px';
+                bubble.style.height = size + 'px';
+                bubble.style.left = Math.random() * 100 + 'vw';
+                bubble.style.animationDelay = Math.random() * 12 + 's';
+                bubble.style.animationDuration = Math.random() * 10 + 12 + 's';
+                bokeh.appendChild(bubble);
+            }
+        }
+
+        function toggleMusic() {
+            if (isPlaying) { music.pause(); musicBtn.innerText = "🔇"; } 
+            else { music.play(); musicBtn.innerText = "🎵"; }
+            isPlaying = !isPlaying;
+        }
+
+        function showIntro() {
+            document.getElementById('pre-intro').style.display = 'none';
+            document.getElementById('intro-overlay').style.display = 'flex';
+            document.getElementById('music-control').style.display = 'flex';
+            bokeh.style.display = 'block';
+            createBubbles();
+            confetti({ particleCount: 150, spread: 75, origin: { y: 0.6 } });
+            music.play().then(() => { isPlaying = true; }).catch(() => { isPlaying = false; musicBtn.innerText = "🔇"; });
+        }
+
+        function startApp() {
+            document.getElementById('intro-overlay').style.opacity = '0';
+            setTimeout(() => {
+                document.getElementById('intro-overlay').style.display = 'none';
+                document.getElementById('main-header').style.display = 'block';
+                document.getElementById('photo-space').style.display = 'block';
+                document.getElementById('controls').style.display = 'flex';
+                finalPage.style.display = 'flex'; // Prepare the final page at the bottom
+            }, 800);
+            createPhotos();
+            startSmartShuffling();
+        }
+
+        function startSmartShuffling() {
+            let currentIndex = 0;
+            setInterval(() => {
+                if (cards.length > 0) {
+                    zCounter++;
+                    cards[currentIndex].style.zIndex = zCounter;
+                    currentIndex = (currentIndex + 1) % cards.length;
+                }
+            }, 3000); 
+        }
+
+        function handleImageError(img, index) {
+            if (img.src.includes('.jpeg')) img.src = `bro${index}.jpg`;
+        }
+
+        function createPhotos() {
+            const msgs = ["You are my inspiration!", "Cute and funny!", "The coolest brother ever", "Best brother in the world", "Loving brother ❤️", "My personal hero!", "The funniest guy I know!", "Always making me laugh", "The king of inside jokes", "The person I trust most", "Better than any superhero!", "Stay amazing!", "Keep shining!", "My partner in crime!"];
+            for (let i = 1; i <= totalPhotos; i++) {
+                const container = document.createElement('div');
+                container.className = 'card-container floating';
+                container.style.left = Math.random() * (window.innerWidth - 140) + 'px';
+                container.style.top = Math.random() * (window.innerHeight + 1200) + 'px';
+                container.style.animationDelay = (Math.random() * -10) + 's';
+                container.style.zIndex = i;
+
+                container.innerHTML = `
+                    <div class="card-inner" onclick="flipCard(this)">
+                        <div class="card-front"><img src="bro${i}.jpeg" onerror="handleImageError(this, ${i})"></div>
+                        <div class="card-back">
+                            <img src="bro${i}.jpeg" onerror="handleImageError(this, ${i})">
+                            <p>${msgs[i % msgs.length]}</p>
+                        </div>
+                    </div>`;
+                space.appendChild(container);
+                cards.push(container);
+            }
+        }
+
+        function flipCard(inner) {
+            zCounter += 20;
+            inner.parentElement.style.zIndex = zCounter;
+            const rotation = inner.style.transform;
+            inner.style.transform = rotation === "rotateY(180deg)" ? "rotateY(0deg)" : "rotateY(180deg)";
+        }
+
+/* --- REPLACE YOUR EXISTING organizeGallery AND startChaos FUNCTIONS WITH THESE --- */
+
+function organizeGallery() {
+    confetti({ particleCount: 150, spread: 75, origin: { y: 0.8 } });
+    
+    document.getElementById('chaos-btn').style.display = 'block';
+    document.getElementById('arrange-btn').style.display = 'none';
+
+    const isMobile = window.innerWidth < 800;
+    const cols = isMobile ? 2 : 4;
+    const cardW = isMobile ? 165 : 220; // Adjusted for spacing
+    const cardH = isMobile ? 210 : 270;
+    const startX = (window.innerWidth - (cols * cardW)) / 2;
+    const startY = isMobile ? 350 : 400; // Starting Y below header
+
+    cards.forEach((card, index) => {
+        const row = Math.floor(index / cols);
+        const col = index % cols;
+
+        card.classList.remove('floating');
+        card.style.transition = "all 1s cubic-bezier(0.175, 0.885, 0.32, 1.275)";
+        card.style.left = (startX + col * cardW) + 'px';
+        card.style.top = (startY + row * cardH) + 'px';
+        card.style.transform = `rotate(0deg)`;
+    });
+
+    // CRITICAL FIX: Calculate the exact height needed for the grid
+    const totalRows = Math.ceil(totalPhotos / cols);
+    const neededHeight = startY + (totalRows * cardH) + 100; 
+    space.style.minHeight = neededHeight + 'px';
+}
+
+function startChaos() {
+    document.getElementById('chaos-btn').style.display = 'none';
+    document.getElementById('arrange-btn').style.display = 'block';
+    
+    // Reset height for floating mode
+    space.style.minHeight = "300vh";
+
+    cards.forEach((card) => {
+        card.classList.add('floating');
+        const randomX = Math.random() * (window.innerWidth - 150);
+        const randomY = Math.random() * (window.innerHeight + 1500);
+        card.style.left = randomX + 'px';
+        card.style.top = randomY + 'px';
+        card.style.transition = "all 1s ease";
+    });
+}
+    </script>
+</body>
+</html>
